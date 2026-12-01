@@ -1,0 +1,34 @@
+# 不動産情報システム PoC（架空データ）。ポータル等の外部サービスは fake アダプタ。
+name: real-estate-info
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_DB: estate, POSTGRES_USER: estate, POSTGRES_PASSWORD: estate }
+    ports: ["127.0.0.1:5460:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estate -d estate"]
+      interval: 3s
+      retries: 20
+  api:
+    build: ./backend
+    environment: &env
+      DATABASE_URL: postgresql+psycopg://estate:estate@db:5432/estate
+      AI_PROVIDER: ${AI_PROVIDER:-template}        # claude にすると Claude（claude-opus-5-5）で紹介文を生成
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}     # AI_PROVIDER=claude のときだけ必要（.env に書く。コミットしない）
+    ports: ["127.0.0.1:8400:8400"]
+    depends_on: { db: { condition: service_healthy } }
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *env
+      SEED_DEMO_DATA: "false"
+    depends_on: { db: { condition: service_healthy }, api: { condition: service_started } }
+  web:
+    build: ./frontend
+    environment: { API_BASE_URL: "http://api:8400" }
+    ports: ["127.0.0.1:3400:3000"]
+    depends_on: [api]
+volumes:
+  dbdata:
