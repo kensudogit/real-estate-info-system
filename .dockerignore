@@ -1,0 +1,12 @@
+# ビルドのコンテキストはリポジトリのルート。イメージに不要なもの・秘密情報を送らない
+.git
+.env
+*.zip
+docs
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/__pycache__
+**/.pytest_cache
+backend/tests
+backend/data

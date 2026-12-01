@@ -75,6 +75,24 @@ ANTHROPIC_API_KEY=（キー）
 
 削減時間は「1 件あたりの手作業の目安（仮定値）× 件数」の推計です。導入時に実測で置き換えてください。
 
+## Railway へのデプロイ
+
+Dockerfile のビルドはリポジトリのルートをコンテキストにします（`docker build -f backend/Dockerfile .`）。Railway でも docker compose でも同じです。
+Railway では、1 つのリポジトリから次の 4 つのサービスを作ります。各サービスの Settings → Config-as-code に、下の設定ファイルのパスを入れてください（Root Directory は空のまま）。
+
+| サービス | 設定ファイル | 変数（Variables） |
+|---|---|---|
+| Postgres | （Railway の PostgreSQL を追加） | — |
+| api | `railway/api.json` | `DATABASE_URL=${{Postgres.DATABASE_URL}}` ・ `PORT=8400` ・ 必要なら `AI_PROVIDER` / `ANTHROPIC_API_KEY` |
+| worker | `railway/worker.json` | `DATABASE_URL=${{Postgres.DATABASE_URL}}` ・ `SEED_DEMO_DATA=false` |
+| web | `railway/web.json` | `API_BASE_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8400` ・ 公開ドメインを発行 |
+
+- `DATABASE_URL` は Railway 形式（`postgresql://…`）のままで動きます（アプリ側で psycopg 用に変換）
+- api は IPv6 と IPv4 の両方で待ち受けます（Railway の内部ネットワークは IPv6）。`PORT` を固定するのは、web から内部ドメインで呼ぶポートを決めるため
+- 公開するのは web だけにします。api は内部ネットワークからだけ呼ばれます
+- デモデータは api の初回起動時に投入されます（`SEED_DEMO_DATA=true` が既定）。架空データのため、実データを入れる前に必ず無効にしてください
+- 認証は開発用ヘッダのままです。公開 URL では誰でも操作できるため、デモ以外に使う前に認証（OIDC 等）を入れてください
+
 ## テスト
 
 ```powershell

@@ -36,3 +36,32 @@ def test_prorate_floor_and_round():
 def test_payer_name_normalization():
     assert norm_name("ｶ)ｻﾝﾌﾟﾙｼｮｳｼﾞ") == norm_name("カ）サンプルシヨウジ")
     assert norm_name("ﾔﾏﾀﾞ ﾀﾛｳ") == norm_name("やまだ たろう") == norm_name("ヤマダタロウ")
+
+
+def test_database_url_from_railway_uses_psycopg_driver():
+    from app.config import Settings
+
+    assert Settings(database_url="postgresql://u:p@h:5432/d").database_url == "postgresql+psycopg://u:p@h:5432/d"
+    assert Settings(database_url="postgres://u:p@h:5432/d").database_url == "postgresql+psycopg://u:p@h:5432/d"
+    assert Settings(database_url="postgresql+psycopg://u:p@h/d").database_url == "postgresql+psycopg://u:p@h/d"
+
+
+def test_api_socket_accepts_ipv4_and_ipv6():
+    """Railway の内部ネットワーク（IPv6）とローカル（IPv4）の両方から API に接続できる。"""
+    import socket
+
+    import pytest
+
+    from app.serve import dual_stack_socket
+
+    s = dual_stack_socket(0)
+    if s is None:
+        pytest.skip("この環境では IPv6 が使えない（0.0.0.0 で待ち受ける）")
+    port = s.getsockname()[1]
+    try:
+        for family, addr in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+            with socket.socket(family, socket.SOCK_STREAM) as c:
+                c.settimeout(2)
+                c.connect((addr, port))
+    finally:
+        s.close()

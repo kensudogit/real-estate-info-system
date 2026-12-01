@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,15 @@ class Settings(BaseSettings):
     proration_rounding: str = "floor"  # 日割りの端数処理: floor / round
     overdue_grace_days: int = 0
     ai_provider: str = "template"      # template（外部 API なし）/ claude（ANTHROPIC_API_KEY 等が必要）
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Railway・Heroku 形式（postgres:// / postgresql://）を、使っているドライバ（psycopg 3）の形式にそろえる。"""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
 
 @lru_cache

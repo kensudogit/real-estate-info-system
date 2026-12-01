@@ -11,7 +11,7 @@ services:
       interval: 3s
       retries: 20
   api:
-    build: ./backend
+    build: { context: ., dockerfile: backend/Dockerfile }
     environment: &env
       DATABASE_URL: postgresql+psycopg://estate:estate@db:5432/estate
       AI_PROVIDER: ${AI_PROVIDER:-template}        # claude にすると Claude（claude-opus-5-5）で紹介文を生成
@@ -19,14 +19,14 @@ services:
     ports: ["127.0.0.1:8400:8400"]
     depends_on: { db: { condition: service_healthy } }
   worker:
-    build: ./backend
+    build: { context: ., dockerfile: backend/Dockerfile }
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *env
       SEED_DEMO_DATA: "false"
     depends_on: { db: { condition: service_healthy }, api: { condition: service_started } }
   web:
-    build: ./frontend
+    build: { context: ., dockerfile: frontend/Dockerfile }
     environment: { API_BASE_URL: "http://api:8400" }
     ports: ["127.0.0.1:3400:3000"]
     depends_on: [api]
