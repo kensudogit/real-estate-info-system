@@ -2,7 +2,7 @@
 
 import {
   Building2, ChevronsUpDown, FileSignature, KanbanSquare, LayoutDashboard, Menu, Moon, RefreshCw, ScrollText, Search,
-  Sun, Wallet, X, Landmark, Inbox, BrainCircuit, Bot, BookOpen,
+  Sun, Wallet, X, Landmark, Inbox, BrainCircuit, Bot, BookOpen, ListChecks, Activity,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,12 +21,14 @@ export const useMe = () => useContext(MeCtx);
 
 const NAV = [
   { href: "/", label: "ダッシュボード", icon: LayoutDashboard },
+  { href: "/today", label: "今日の仕事", icon: ListChecks },
   { href: "/properties", label: "物件・募集", icon: Building2 },
   { href: "/deals", label: "反響・追客", icon: KanbanSquare },
   { href: "/brokerage", label: "媒介契約", icon: FileSignature },
   { href: "/money", label: "請求・入金・送金", icon: Wallet },
   { href: "/insights", label: "データ分析", icon: BrainCircuit },
   { href: "/assistant", label: "AI アシスタント", icon: Bot },
+  { href: "/ai-ops", label: "AI 運用・判断データ", icon: Activity },
   { href: "/audit", label: "監査ログ", icon: ScrollText, admin: true },
 ];
 const ROLE_LABEL: Record<string, string> = { admin: "管理者", staff: "社員", owner: "オーナー" };

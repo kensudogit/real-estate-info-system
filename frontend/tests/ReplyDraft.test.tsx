@@ -22,3 +22,18 @@ describe("ReplyDraft", () => {
     expect(spy).toHaveBeenCalledWith("/ai/deals/d1/reply-draft", { method: "POST" });
   });
 });
+
+describe("ReplyDraft の判断データ", () => {
+  it("使わずに閉じると「不採用」として記録する（本文の保存はサーバー側で行わない）", async () => {
+    const spy = vi.spyOn(apiMod, "api").mockImplementation(async (path: string) => (path.endsWith("/reply-draft") ? draft : { outcome: "rejected" }) as never);
+    const onClose = vi.fn();
+    render(<ReplyDraft dealId="d2" onClose={onClose} />);
+    await screen.findByDisplayValue(draft.subject);
+    screen.getAllByRole("button", { name: "閉じる" })[0].click();
+    expect(onClose).toHaveBeenCalled();
+    const call = spy.mock.calls.find(([p]) => p === "/ai/decisions");
+    expect(call).toBeTruthy();
+    const body = JSON.parse(String((call![1] as RequestInit).body));
+    expect(body).toMatchObject({ kind: "reply", ref: "d2", used: false });
+  });
+});

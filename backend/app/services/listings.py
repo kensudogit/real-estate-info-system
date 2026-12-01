@@ -71,9 +71,29 @@ def transition(db: Session, listing: Listing, dst: str, version: int, actor: str
     listing.status = dst
     listing.version += 1
     db.flush()
+    if dst == "contracted" and listing.kind == "rent" and listing.rent_yen:
+        _feed_comparable(db, listing)
     jobs = request_sync(db, listing)
     audit(db, actor, "listing.transition", listing.listing_no, {"to": dst, "portal_jobs": jobs})
     return listing
+
+
+def _feed_comparable(db: Session, listing: Listing) -> None:
+    """自社の成約を賃料査定の学習データに加える（業務で蓄積されるデータでモデルが育つ）。"""
+    from datetime import date
+
+    from app.models import Comparable
+    from app.services.pricing import listing_sample
+
+    unit = db.get(Unit, listing.unit_id)
+    b = db.get(Building, unit.building_id)
+    s = listing_sample(db, listing, date.today())
+    if not s.station:
+        return
+    db.add(Comparable(station=s.station, walk_minutes=int(s.walk_minutes), area_sqm=float(unit.area_sqm), layout=unit.layout or "1K",
+                      age_years=int(s.age_years), floor=int(s.floor), structure=b.structure or "RC", rent_yen=listing.rent_yen,
+                      contracted_on=date.today(), source="operations"))
+    db.flush()
 
 
 def update_terms(db: Session, listing: Listing, changes: dict, version: int, actor: str) -> Listing:

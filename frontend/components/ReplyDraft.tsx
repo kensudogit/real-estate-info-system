@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, Check, Copy, Home, Sparkles, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, Check, Copy, Home, PhoneOutgoing, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card, Skeleton, cx } from "@/components/ui";
 import { ApiError, api, yen } from "@/lib/api";
 
@@ -10,13 +10,27 @@ type Rec = { listing_id: string; listing_no: string; property: string; layout: s
   station: string; rent_yen: number; match: number; reasons: string[] };
 type Draft = { subject: string; body: string; issues: Issue[]; blocking: boolean; generator: string; recommendations: Rec[]; customer: string; note: string };
 
-/** 反響への最初の返信を AI が下書きし、条件の近い募集中物件をすすめる。送信はしない（コピーして使う）。 */
-export function ReplyDraft({ dealId, onClose }: { dealId: string; onClose: () => void }) {
+/** 反響への最初の返信を AI が下書きし、条件の近い募集中物件をすすめる。送信はしない（コピーして使う）。
+ *  使ったか・どれだけ直したかを判断データとして残す（本文はサーバーに保存しない）。 */
+export function ReplyDraft({ dealId, onClose: close, deal, onContacted }: {
+  dealId: string; onClose: () => void; deal?: { version: number; stage: string }; onContacted?: () => void;
+}) {
   const [d, setD] = useState<Draft | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [copied, setCopied] = useState(false);
+  const [used, setUsed] = useState(false);
+  const [contacting, setContacting] = useState(false);
+  const logged = useRef(false);
+
+  const log = useCallback((wasUsed: boolean, finalText = "") => {
+    if (!d || logged.current) return;
+    logged.current = true;
+    api("/ai/decisions", { method: "POST", body: JSON.stringify({ kind: "reply", ref: dealId, used: wasUsed, original: `${d.subject}\n${d.body}`,
+      final: finalText, reason: wasUsed ? null : "下書きを使わずに閉じた" }) }).catch(() => { logged.current = false; });
+  }, [d, dealId]);
+  const onClose = useCallback(() => { if (!used) log(false); close(); }, [used, log, close]);
 
   useEffect(() => {
     api<Draft>(`/ai/deals/${dealId}/reply-draft`, { method: "POST" })
@@ -31,6 +45,8 @@ export function ReplyDraft({ dealId, onClose }: { dealId: string; onClose: () =>
 
   async function copy() {
     await navigator.clipboard.writeText(`件名：${subject}\n\n${body}`);
+    setUsed(true);
+    log(true, `${subject}\n${body}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }
@@ -94,6 +110,16 @@ export function ReplyDraft({ dealId, onClose }: { dealId: string; onClose: () =>
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200/70 px-6 py-3 dark:border-white/[0.06]">
           <p className="flex-1 text-xs text-slate-500">{d?.note ?? "自動では送信しません"}</p>
           <Button variant="ghost" onClick={onClose}>閉じる</Button>
+          {used && deal?.stage === "new" && (
+            <Button variant="secondary" loading={contacting} icon={<PhoneOutgoing className="size-4" />} onClick={async () => {
+              setContacting(true);
+              try {
+                await api(`/deals/${dealId}`, { method: "PATCH", body: JSON.stringify({ stage: "contacted", version: deal.version }) });
+                onContacted?.();
+                close();
+              } finally { setContacting(false); }
+            }}>送信したので「連絡済」にする</Button>
+          )}
           <Button disabled={!d} onClick={copy} icon={copied ? <Check className="size-4" /> : <Copy className="size-4" />}>{copied ? "コピーしました" : "件名と本文をコピー"}</Button>
         </div>
       </Card>

@@ -11,6 +11,7 @@ from app.adapters.llm import CopyGenerator, GenerationError
 from app.common import ApiError, audit
 from app.domain import ad_rules
 from app.models import Building, Listing, ListingCopy, Unit
+from app.services import decisions
 from app.services import listings as listing_svc
 from app.services.pricing import listing_sample
 
@@ -38,7 +39,8 @@ def generate(db: Session, listing: Listing, gen: CopyGenerator, actor: str) -> L
         raise ApiError(503 if e.retryable else 422, "GENERATION_FAILED", str(e)) from e
     c = ListingCopy(listing_id=listing.id, generator=out.get("model", gen.name), title=out["title"].strip(),
                     catch_copy=out["catch_copy"].strip(), body=out["body"].strip(), highlights=[h.strip() for h in out["highlights"]][:6],
-                    issues=ad_rules.check(_text(out), facts), status="draft")
+                    issues=ad_rules.check(_text(out), facts), status="draft",
+                    original={k: out[k] for k in ("title", "catch_copy", "body", "highlights")})
     db.add(c)
     db.flush()
     audit(db, actor, "ai_copy.generated", listing.listing_no, {"generator": c.generator, "issues": len(c.issues)})
@@ -72,6 +74,11 @@ def approve(db: Session, c: ListingCopy, actor: str) -> ListingCopy:
     c.status, c.approved_by = "approved", actor
     listing = db.get(Listing, c.listing_id)
     db.flush()
+    # 判断データ: AI の文をどれだけ直して承認したか
+    final = {"title": c.title, "catch_copy": c.catch_copy, "body": c.body, "highlights": c.highlights}
+    ratio = decisions.edit_ratio(_text(c.original), _text(final)) if c.original else None
+    decisions.record(db, kind="copy", ref=listing.listing_no, actor=actor, suggestion={"copy_id": str(c.id), "generator": c.generator},
+                     final={"copy_id": str(c.id)}, ratio=ratio, outcome=decisions.outcome_for_text(ratio) if ratio is not None else "accepted")
     jobs = listing_svc.request_sync(db, listing)  # 承認した文を掲載中のポータルへ反映
     audit(db, actor, "ai_copy.approved", listing.listing_no, {"portal_jobs": jobs})
     return c

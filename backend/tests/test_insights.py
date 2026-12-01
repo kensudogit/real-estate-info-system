@@ -7,10 +7,12 @@ from app.services import pricing
 from tests.conftest import as_
 
 
-def test_rent_model_is_validated_and_reasonable(client):
+def test_rent_model_is_validated_and_reasonable(client, db):
     r = client.get("/api/insights/pricing", headers=as_("staff1")).json()
     m = r["model"]
-    assert m["samples"] == 240 and m["method"].startswith("リッジ回帰")
+    total = db.execute(select(func.count()).select_from(Comparable)).scalar()
+    seeded = db.execute(select(func.count()).select_from(Comparable).where(Comparable.source == "seed")).scalar()
+    assert seeded == 240 and m["samples"] == total and m["method"].startswith("リッジ回帰")  # 自社の成約も学習に入る
     assert m["cv_mape"] < 0.08            # 交差検証の平均誤差率（架空データ上）
     assert m["interval_half_width_yen"] > 0
     lst = r["listings"]
@@ -18,7 +20,7 @@ def test_rent_model_is_validated_and_reasonable(client):
     for x in lst:  # 判定と乖離率が一致している
         assert x["verdict"] == ("high" if x["deviation"] > 0.1 else "low" if x["deviation"] < -0.1 else "fair")
         assert len(x["comparables"]) == 3 and x["factors"]
-    assert len(r["points"]) == 240
+    assert len(r["points"]) == total
 
 
 def test_estimate_responds_to_features_in_the_right_direction(client):

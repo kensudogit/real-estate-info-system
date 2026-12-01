@@ -134,6 +134,7 @@ def seed(db: Session, today: date | None = None) -> None:
         db.add(Inquiry(deal_id=d.id, source=src, source_message_id=None))
     seed_comparables(db, today)
     seed_history(db, list(lmap.values()))
+    seed_decisions(db)
     db.commit()
 
 
@@ -188,6 +189,56 @@ def seed_history(db: Session, listings_: list[Listing], n: int = 160) -> None:
         db.add(d)
         db.flush()
         db.add(Inquiry(deal_id=d.id, source=src, source_message_id=None))
+
+
+def seed_decisions(db: Session, weeks: int = 8) -> None:
+    """過去 8 週間の判断データ（架空）。導入初期は修正・不採用が多く、徐々にそのまま採用が増える想定。"""
+    from app.models import AiDecision
+    from app.services.match import W_AMOUNT, W_DATE, W_NAME
+
+    rnd = random.Random(23)
+    now = datetime.now(timezone.utc)
+
+    def at(week: int) -> datetime:  # week=0 が最も古い週
+        return now - timedelta(days=7 * (weeks - week) - rnd.randint(0, 6), hours=rnd.randint(0, 9))
+
+    for i in range(36):  # 消込: 担当者が選んだ請求（名義の近さが効く、という判断の傾向）
+        cands = []
+        for j in range(3):
+            right = j == 0
+            name = rnd.uniform(0.75, 1.0) if right else rnd.uniform(0.0, 0.45)
+            amount = rnd.uniform(0.6, 1.0) if right or rnd.random() < 0.5 else rnd.uniform(0.0, 0.6)
+            when = rnd.uniform(0.3, 1.0)
+            cands.append({"invoice_id": f"demo-{i}-{j}", "invoice_no": f"INV-DEMO-{i:02d}{j}",
+                          "features": [round(name, 4), round(amount, 4), round(when, 4)]})
+        score = lambda c: W_NAME * c["features"][0] + W_AMOUNT * c["features"][1] + W_DATE * c["features"][2]  # noqa: E731
+        ranked = sorted(cands, key=score, reverse=True)
+        for c in ranked:
+            c["score"] = round(score(c) * 100)
+        chosen = "demo-%d-0" % i if rnd.random() > 0.08 else None
+        rank = next((k + 1 for k, c in enumerate(ranked) if c["invoice_id"] == chosen), None)
+        db.add(AiDecision(kind="match", ref=f"demo-txn-{i}", actor=rnd.choice(["staff1", "staff2"]), decided_at=at(i * weeks // 36),
+                          outcome="accepted" if rank == 1 else "modified" if rank else "rejected",
+                          reason=None if rank else "候補にない請求を選んだ",
+                          suggestion={"candidates": ranked, "chosen_rank": rank}, final={"invoice_id": chosen or "other"}))
+    for w in range(weeks):  # 返信・紹介文・賃料・督促: 週を追うごとに修正量が減る
+        maturity = w / (weeks - 1)
+        for kind, n, base in (("reply", 4, 0.35), ("copy", 2, 0.30), ("dunning", 1, 0.15)):
+            for _ in range(n):
+                if rnd.random() < 0.25 * (1 - maturity) + 0.04:
+                    db.add(AiDecision(kind=kind, ref=f"demo-{kind}", actor="staff1", decided_at=at(w), outcome="rejected",
+                                      reason=rnd.choice(["提案が合っていない", "自分で書いた方が早い", "情報が足りない"]), suggestion={}))
+                    continue
+                ratio = max(0.0, rnd.gauss(base * (1 - 0.75 * maturity), 0.05))
+                db.add(AiDecision(kind=kind, ref=f"demo-{kind}", actor=rnd.choice(["staff1", "staff2"]), decided_at=at(w),
+                                  outcome="accepted" if ratio < 0.05 else "modified", edit_ratio=round(min(ratio, 1.0), 4), suggestion={}))
+        if w % 2 == 1:
+            est = rnd.randint(70, 120) * 1000
+            final = est if rnd.random() < 0.6 else est + rnd.choice([-2000, -1000, 1000, 2000])
+            db.add(AiDecision(kind="price", ref="demo-price", actor="admin1", decided_at=at(w), outcome="accepted" if final == est else "modified",
+                              suggestion={"estimate_yen": est}, final={"rent_yen": final}))
+        db.add(AiDecision(kind="queue", ref=f"demo-queue-{w}", actor="staff2", decided_at=at(w), outcome="dismissed",
+                          reason=rnd.choice(["今日は対応できない", "対応済み（システム外で）", "提案が合っていない"]), suggestion={"item_kind": "followup"}))
 
 
 DEMO_BANK_CSV = """txn_date,amount_yen,payer_name,ref

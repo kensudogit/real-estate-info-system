@@ -9,7 +9,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import ai, core, insights, money
+from app.api import ai, core, insights, money, work
 from app.common import ApiError
 from app.config import get_settings
 from app.db import init_db, session_factory
@@ -33,6 +33,7 @@ app.include_router(core.router)
 app.include_router(money.router)
 app.include_router(insights.router)
 app.include_router(ai.router)
+app.include_router(work.router)
 
 
 @app.middleware("http")

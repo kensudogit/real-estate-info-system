@@ -143,7 +143,9 @@ export default function DealsPage() {
         ))}
       </div>
 
-      {replyFor && <ReplyDraft dealId={replyFor} onClose={() => setReplyFor(null)} />}
+      {replyFor && (() => { const rd = deals?.find((x) => x.id === replyFor); return (
+        <ReplyDraft dealId={replyFor} deal={rd ? { version: rd.version, stage: rd.stage } : undefined}
+          onClose={() => setReplyFor(null)} onContacted={() => { toast("success", "連絡済にしました"); load(); }} />); })()}
 
       {lostFor && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm" onClick={() => setLostFor(null)}>

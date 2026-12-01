@@ -37,6 +37,17 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    badge: "AI QUEUE", tone: "violet", title: "今日の仕事", href: "/today",
+    lead: "業務全体から今日やることを AI が優先度順に並べ、次の一手（返信・消込・賃料見直し・督促文）を用意します。上から片付けます。",
+    items: [
+      "操作 — 紫のボタン＝AI の提案をそのまま実行（返信下書き・消込・賃料変更・督促文・取り下げ再実行）",
+      "見送る — ✕ で理由を選ぶと今日のリストから外れる（翌日に再評価）。理由は改善に使う",
+      "優先度 — 赤＝今すぐ（おとり広告・30 分超の未対応・期限超過）、黄＝今日中、青＝今週",
+      "記録 — 実行・修正・見送りはすべて判断データとして自動で残る",
+      "API — GET /api/work-queue ・ POST /api/work-queue/dismiss",
+    ],
+  },
+  {
     badge: "LISTING", tone: "green", title: "物件・募集", href: "/properties",
     lead: "建物 → 部屋 → 募集の 3 層で管理します。募集中以外にすると、全ポータルから自動で取り下げます。",
     items: [
@@ -100,6 +111,17 @@ const SECTIONS: Section[] = [
       "要修正が残ると承認できない。最終確認は宅建士",
       "AI — 既定はテンプレート生成。AI_PROVIDER=claude ＋ API キーで Claude（claude-opus-5-5）",
       "API — POST /api/ai/listings/{id}/copies ・ PATCH /api/ai/copies/{id} ・ POST /api/ai/compliance-check",
+    ],
+  },
+  {
+    badge: "AI OPS", tone: "amber", title: "AI 運用・判断データ", href: "/ai-ops",
+    lead: "現場の判断（採用・修正・不採用・見送り）を蓄積し、AI の定着度と効果を測ります。判断データでモデルが学び直します。",
+    items: [
+      "見る — 採用率の週次推移、機能ごとの内訳、推計削減時間、不採用・見送りの理由",
+      "学習 — 消込候補は担当者が選んだ請求を正解に重みを学び直す（8 件以上）。賃料査定は自社の成約が学習データに加わる",
+      "個人情報 — 返信文・督促文の本文は保存しない（長さと修正量だけ）",
+      "注意 — 削減時間は 1 件あたりの目安（仮定値）× 件数の推計。実測で置き換える",
+      "API — GET /api/ai/ops ・ POST /api/ai/decisions",
     ],
   },
   {

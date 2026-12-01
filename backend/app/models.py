@@ -190,6 +190,7 @@ class Comparable(Base):
     structure: Mapped[str] = mapped_column(String)
     rent_yen: Mapped[int] = mapped_column(BigInteger)
     contracted_on: Mapped[date] = mapped_column(Date)
+    source: Mapped[str] = mapped_column(String, default="seed", server_default="seed")  # seed（初期データ）/ operations（自社の成約から自動追加）
 
 
 class Inquiry(Base):
@@ -341,10 +342,38 @@ class ListingCopy(Base):
     body: Mapped[str] = mapped_column(Text)
     highlights: Mapped[list] = mapped_column(JSONB)
     issues: Mapped[list] = mapped_column(JSONB)
+    original: Mapped[dict | None] = mapped_column(JSONB)  # AI が最初に出した文（人の修正量を測るため）
     status: Mapped[str] = mapped_column(String, default="draft")
     edited_by: Mapped[str | None] = mapped_column(String)
     approved_by: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = _now()
+
+
+DECISION_KINDS = ("match", "reply", "copy", "price", "dunning", "queue")
+DECISION_OUTCOMES = ("accepted", "modified", "rejected", "dismissed")
+
+
+class AiDecision(Base):
+    """判断データ: AI の提案に対して人がどう判断したか（採用・修正・不採用・見送り）。
+
+    モデルの再学習（消込候補の重み）と、AI の定着度の測定（採用率・修正量・削減時間）に使う。
+    """
+    __tablename__ = "ai_decisions"
+    __table_args__ = (
+        CheckConstraint(_in("kind", DECISION_KINDS), name="aid_kind"),
+        CheckConstraint(_in("outcome", DECISION_OUTCOMES), name="aid_outcome"),
+        Index("ai_decisions_kind_at", "kind", "decided_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String)
+    ref: Mapped[str | None] = mapped_column(String, index=True)  # 対象（入金 ID・案件 ID・募集番号・作業キー）
+    suggestion: Mapped[dict] = mapped_column(JSONB)  # AI が出した提案（学習用の特徴量を含む）
+    final: Mapped[dict | None] = mapped_column(JSONB)  # 人が最終的に行ったこと
+    outcome: Mapped[str] = mapped_column(String)
+    edit_ratio: Mapped[float | None] = mapped_column(Numeric(5, 4))  # 0=そのまま採用 … 1=全面的に書き換え
+    reason: Mapped[str | None] = mapped_column(String)
+    actor: Mapped[str] = mapped_column(String)
+    decided_at: Mapped[datetime] = _now()
 
 
 class AuditLog(Base):

@@ -115,7 +115,11 @@ class AllocateBody(BaseModel):
 
 @router.post("/bank/transactions/{txn_id}/allocate")
 def allocate(txn_id: uuid.UUID, body: AllocateBody, db: Session = Depends(get_db), user: Principal = Depends(staff_only)):
+    t = db.get(BankTransaction, txn_id)
+    shown = match.suggest(db, t) if t is not None else None  # 消込前の候補（どれを選んだかを学習に使う）
     money.manual_allocate(db, txn_id, body.invoice_id, body.amount_yen, user.login)
+    if t is not None:
+        match.record_allocation(db, t, str(body.invoice_id), body.amount_yen, user.login, shown)
     db.commit()
     return {"ok": True}
 

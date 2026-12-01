@@ -83,10 +83,15 @@ type Suggestion = { invoice_id: string; invoice_no: string; lease_no: string; te
 /** 要確認の入金に、当てはまりそうな請求を点数と理由つきで出す。消し込むかは担当者が決める。 */
 function AiSuggest({ txn, busy, onAllocate }: { txn: Txn; busy: boolean; onAllocate: (invoiceId: string, amount: number, label: string) => void }) {
   const [items, setItems] = useState<Suggestion[] | null>(null);
+  const [learned, setLearned] = useState(false);
   const [loading, setLoading] = useState(false);
   async function load() {
     setLoading(true);
-    try { setItems((await api<{ items: Suggestion[] }>(`/bank/transactions/${txn.id}/suggestions`)).items); } finally { setLoading(false); }
+    try {
+      const r = await api<{ items: Suggestion[]; learned: boolean }>(`/bank/transactions/${txn.id}/suggestions`);
+      setItems(r.items);
+      setLearned(r.learned);
+    } finally { setLoading(false); }
   }
   if (items === null) {
     return (
@@ -116,7 +121,7 @@ function AiSuggest({ txn, busy, onAllocate }: { txn: Txn; busy: boolean; onAlloc
             onClick={() => onAllocate(s.invoice_id, s.suggest_amount_yen, s.invoice_no)}>{yen(s.suggest_amount_yen)} を消し込む</Button>
         </div>
       ))}
-      <p className="text-[11px] text-slate-500">名義・金額・期日の近さで採点した候補です。自動では消し込みません。</p>
+      <p className="text-[11px] text-slate-500">{learned ? "担当者の過去の判断から学んだ重みで採点" : "名義・金額・期日の近さで採点"}した候補です。自動では消し込みません。選んだ結果は次の学習に使われます。</p>
     </div>
   );
 }
