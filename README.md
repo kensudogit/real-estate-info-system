@@ -77,8 +77,19 @@ ANTHROPIC_API_KEY=（キー）
 
 ## Railway へのデプロイ
 
+### 既定：1 サービスで動かす（おすすめ）
+
+リポジトリ直下の `railway.json` と `Dockerfile` を Railway が自動で使います。1 つのコンテナで画面（公開）・API（コンテナ内の 127.0.0.1:8400）・ワーカーが動き、公開 URL にはサービス画面が表示されます。
+
+1. プロジェクトに PostgreSQL を追加する
+2. このリポジトリのサービスに変数 `DATABASE_URL=${{Postgres.DATABASE_URL}}` を設定する（Claude を使う場合は `AI_PROVIDER=claude` と `ANTHROPIC_API_KEY` も）
+3. サービスの Settings で、Config-as-code のパスや変数 `RAILWAY_DOCKERFILE_PATH` に `backend/Dockerfile` を指定していたら消す（`railway.json` が使われるように）。Root Directory は空のまま
+4. 公開ドメインを発行して再デプロイ。ヘルスチェックは `/healthz`（画面と API の両方が応答したら成功）
+
+### サービスを分けて動かす場合
+
 Dockerfile のビルドはリポジトリのルートをコンテキストにします（`docker build -f backend/Dockerfile .`）。Railway でも docker compose でも同じです。
-Railway では、1 つのリポジトリから次の 4 つのサービスを作ります。各サービスの Settings → Config-as-code に、下の設定ファイルのパスを入れてください（Root Directory は空のまま）。
+1 つのリポジトリから次の 4 つのサービスを作ります。各サービスの Settings → Config-as-code に、下の設定ファイルのパスを入れてください（Root Directory は空のまま）。
 
 | サービス | 設定ファイル | 変数（Variables） |
 |---|---|---|
