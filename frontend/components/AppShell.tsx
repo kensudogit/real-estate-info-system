@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { GUIDE_WIDTH, UsageGuide } from "@/components/UsageGuide";
 import { useToast } from "@/components/Toast";
@@ -113,9 +113,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     return [...nav, ...acts, help, theme, ...who];
   }, [staff, me, users, dark, router, toast, toggleTheme]);
 
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [path]);
+
   const sidebar = (
-    <aside className="glass flex h-full flex-col rounded-none border-y-0 border-l-0 px-3 py-5 lg:rounded-3xl lg:border">
-      <Link href={staff ? "/" : "/owner"} className="mb-7 flex items-center gap-3 px-3">
+    <aside className="glass flex h-full flex-col overflow-hidden rounded-none border-y-0 border-l-0 px-3 py-5 lg:rounded-3xl lg:border">
+      <Link href={staff ? "/" : "/owner"} className="mb-7 flex shrink-0 items-center gap-3 px-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- 小さな固定ロゴなので最適化は不要 */}
         <img src="/PC.png" alt="EstateOS ロゴ" width={40} height={40}
           className="size-10 shrink-0 rounded-2xl object-cover shadow-lg ring-1 shadow-brand-600/30 ring-white/20" />
@@ -124,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <p className="text-[11px] text-slate-500 dark:text-slate-400">不動産情報システム</p>
         </div>
       </Link>
-      <nav className="flex flex-1 flex-col gap-1" aria-label="メイン">
+      <nav className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1" aria-label="メイン">
         {staff ? NAV.filter((n) => !n.admin || me?.role === "admin").map((n) => {
           const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
           return (
@@ -143,7 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         )}
       </nav>
-      <div className="mt-4 rounded-2xl border border-slate-200/70 bg-white/50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+      <div className="mt-4 shrink-0 rounded-2xl border border-slate-200/70 bg-white/50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
         <p className="mb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">操作ユーザー（開発用）</p>
         <select aria-label="操作ユーザー" className="w-full" value={me?.login ?? ""} onChange={(e) => switchUser(e.target.value)}>
           {users.map((u) => <option key={u.login} value={u.login}>{u.display_name}（{ROLE_LABEL[u.role]}）</option>)}
@@ -155,16 +158,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MeCtx.Provider value={me}>
       <Backdrop />
-      <div className="mx-auto flex min-h-dvh max-w-[1680px] gap-6 transition-[padding] duration-300 lg:p-4"
+      <div className="mx-auto flex h-dvh max-w-[1680px] gap-6 overflow-hidden transition-[padding] duration-300 lg:p-4"
         style={guideDocked ? { paddingRight: GUIDE_WIDTH + 32 } : undefined}>
-        <div className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-64 shrink-0 lg:block">{sidebar}</div>
+        <div className="hidden h-full w-64 shrink-0 lg:block">{sidebar}</div>
         {mobile && (
           <div className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-sm lg:hidden" onClick={() => setMobile(false)}>
             <div className="h-full w-72" onClick={(e) => e.stopPropagation()}>{sidebar}</div>
           </div>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex items-center gap-3 px-4 py-3 lg:top-4 lg:px-0 lg:pt-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="z-30 flex shrink-0 items-center gap-3 px-4 py-3 lg:px-0 lg:pt-0">
             <button className="rounded-xl p-2 hover:bg-slate-900/5 lg:hidden dark:hover:bg-white/10" aria-label="メニュー" onClick={() => setMobile((v) => !v)}>
               {mobile ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
@@ -196,7 +199,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </div>
           </header>
-          <main className="flex-1 px-4 pt-4 pb-16 lg:px-0 lg:pt-8">{children}</main>
+          {/* メインはこの中だけでスクロール（影・フォーカス枠が切れないよう左右に余白をとる） */}
+          <main ref={mainRef} id="main-scroll" tabIndex={-1}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-16 outline-none lg:-mx-3 lg:px-3 lg:pt-8">{children}</main>
         </div>
       </div>
       <UsageGuide open={guide} onClose={() => setGuide(false)} path={path} onModeChange={setGuideDocked} />
