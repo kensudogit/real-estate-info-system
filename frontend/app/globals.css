@@ -34,6 +34,9 @@
   --animate-toast-in: toast-in 200ms ease-out;
   --animate-aurora: aurora 18s ease-in-out infinite alternate;
   --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-spin-border: spin-border 6s linear infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-ping-soft: ping-soft 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
 
   @keyframes rise {
     from { opacity: 0; transform: translateY(10px); }
@@ -51,6 +54,24 @@
     from { background-position: -200% 0; }
     to { background-position: 200% 0; }
   }
+  @keyframes spin-border {
+    to { --border-angle: 360deg; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes ping-soft {
+    0% { transform: scale(1); opacity: 0.55; }
+    80%, 100% { transform: scale(2.2); opacity: 0; }
+  }
+}
+
+/* 回転するグラデーションの枠に使う角度（CSS で補間できるよう型を登録） */
+@property --border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }
 
 .dark {
@@ -90,6 +111,41 @@
   .skeleton {
     @apply rounded-lg bg-[linear-gradient(90deg,transparent,rgb(148_163_184/0.18),transparent)] bg-slate-200/60 bg-[length:200%_100%] animate-shimmer dark:bg-white/[0.06];
   }
+  /* 回転する光の枠（AI ブリーフィングなど、いちばん見てほしいパネル） */
+  .border-glow {
+    position: relative;
+    isolation: isolate;
+  }
+  .border-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--border-angle), transparent 0deg, var(--color-brand-400) 70deg, #a78bfa 140deg, var(--color-emerald-400, #34d399) 210deg, transparent 280deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: var(--animate-spin-border);
+    pointer-events: none;
+    z-index: 1;
+  }
+  /* カーソルの位置に柔らかい光を当てる（--mx / --my は JS で更新） */
+  .spotlight {
+    position: relative;
+    overflow: hidden;
+  }
+  .spotlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -20%), color-mix(in oklab, var(--color-brand-400) 16%, transparent), transparent 60%);
+    opacity: 0;
+    transition: opacity 300ms;
+    pointer-events: none;
+  }
+  .spotlight:hover::after { opacity: 1; }
   .text-gradient {
     @apply bg-gradient-to-r from-brand-500 via-cyan-400 to-emerald-500 bg-clip-text text-transparent dark:from-brand-300 dark:via-cyan-200 dark:to-emerald-300;
   }

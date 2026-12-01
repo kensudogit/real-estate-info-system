@@ -49,9 +49,9 @@ def build(db: Session, today: date | None = None) -> dict:
         if d.stage == "new":
             mins = int((now - d.received_at).total_seconds() // 60)
             late = mins >= 30
-            items.append({"key": f"reply:{d.id}", "kind": "reply", "priority": min(97, lead["score"] + (25 if late else 10)),
+            items.append({"key": f"reply:{d.id}", "kind": "reply", "priority": max(86, min(97, lead["score"] + 25)) if late else min(84, lead["score"] + 10),
                           "title": f"{c.name} 様へ最初の返信", "detail": f"{l.listing_no if l else '物件未指定'} ・ 受付から {mins // 60} 時間 {mins % 60} 分",
-                          "reasons": (["30 分以上未対応"] if late else []) + lead["reasons"][:2],
+                          "reasons": (["30 分以上未対応（初回連絡が遅いほど内見率が下がる）"] if late else []) + lead["reasons"][:2],
                           "action": {"type": "reply", "label": "AI 返信下書きを開く", "deal_id": str(d.id), "version": d.version}})
         elif d.next_contact_on and d.next_contact_on <= today:
             items.append({"key": f"follow:{d.id}", "kind": "followup", "priority": min(90, lead["score"]),

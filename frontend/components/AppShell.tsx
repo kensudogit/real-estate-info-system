@@ -133,10 +133,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           return (
             <Link key={n.href} href={n.href}
               className={cx("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
-                active ? "bg-brand-500/12 text-brand-700 dark:bg-white/[0.08] dark:text-white"
+                active ? "bg-gradient-to-r from-brand-500/15 via-violet-500/10 to-transparent text-brand-700 shadow-[inset_0_0_0_1px_rgb(56_189_248/0.18),0_8px_24px_-12px_rgb(56_189_248/0.45)] dark:from-brand-400/20 dark:via-violet-400/10 dark:text-white"
                   : "text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-slate-100")}>
               {active && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-400 to-emerald-400" />}
-              <n.icon className="size-[18px] transition group-hover:scale-110" />
+              <n.icon className={cx("size-[18px] transition group-hover:scale-110", active && "text-brand-500 drop-shadow-[0_0_6px_rgb(56_189_248/0.6)] dark:text-brand-300")} />
               <span className="flex-1">{n.label}</span>
             </Link>
           );
